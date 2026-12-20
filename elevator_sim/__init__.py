@@ -1,13 +1,13 @@
-"""多電梯排程模擬器。
+"""Elevator group control simulator.
 
-架構：
-  models.py      方向 / 乘客 / 樓層呼叫
-  elevator.py    單台電梯狀態機（LOOK 運行）+ 到達時間估算
-  building.py    大樓模擬核心（派送、上下車、統計）
-  traffic.py     乘客流量產生器
-  schedulers/    可插拔的群控排程演算法（Strategy Pattern）
-  benchmark.py   演算法批次比較
-  gui.py         tkinter 圖形介面
+Layout:
+  models.py      direction / passenger / hall call
+  elevator.py    single-elevator state machine (LOOK) + arrival-time estimate
+  building.py    building simulation core (dispatch, boarding, statistics)
+  traffic.py     passenger generator
+  schedulers/    pluggable group-control algorithms (Strategy pattern)
+  benchmark.py   batch comparison of the algorithms
+  gui.py         tkinter GUI
 """
 from .building import Building, SimConfig
 from .elevator import Elevator, ElevatorConfig, ElevatorState

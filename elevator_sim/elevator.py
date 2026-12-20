@@ -1,7 +1,7 @@
-"""單台電梯：狀態機 + LOOK 運行邏輯 + 到達時間估算。
+"""A single elevator: state machine + LOOK run logic + arrival-time estimate.
 
-電梯本身只負責「怎麼跑」（往哪個方向、在哪停），
-「哪台電梯接哪個呼叫」由 schedulers 決定，兩者解耦。
+The elevator only decides how to run (which direction, where to stop);
+which elevator takes which call is decided by the schedulers, so the two are independent.
 """
 from __future__ import annotations
 
@@ -16,19 +16,19 @@ EPS = 1e-6
 
 
 class ElevatorState(Enum):
-    IDLE = "待命"
-    MOVING = "運行"
-    DOORS_OPEN = "開門"
+    IDLE = "idle"
+    MOVING = "moving"
+    DOORS_OPEN = "doors open"
 
 
 @dataclass
 class ElevatorConfig:
-    speed: float = 1.5       # 樓層 / 秒
-    door_time: float = 2.5   # 每次開關門基本時間（秒）
-    board_time: float = 0.5  # 每位乘客上下車時間（秒）
+    speed: float = 1.5       # floors / second
+    door_time: float = 2.5   # base time to open and close the doors (s)
+    board_time: float = 0.5  # boarding / alighting time per passenger (s)
 
 
-# 開門時呼叫的回呼：(電梯, 服務方向) -> 上下車人數
+# called when the doors open: (elevator, direction served) -> passengers moved
 DoorHandler = Callable[["Elevator", Direction], int]
 
 
@@ -40,15 +40,15 @@ class Elevator:
         self.position: float = float(start_floor)
         self.direction = Direction.IDLE
         self.state = ElevatorState.IDLE
-        self.car_calls: Set[int] = set()                 # 車廂內按下的樓層
-        self.hall_calls: Dict[int, Set[Direction]] = {}  # 被指派的樓層呼叫
-        self.passengers: List[Passenger] = []            # 僅用於模擬下車，不限人數
+        self.car_calls: Set[int] = set()                 # floors pressed inside the car
+        self.hall_calls: Dict[int, Set[Direction]] = {}  # assigned hall calls
+        self.passengers: List[Passenger] = []            # only used to simulate alighting; no capacity limit
         self.door_timer = 0.0
         self.distance_travelled = 0.0
         self.stops_made = 0
-        self.zone: Optional[Tuple[int, int]] = None      # 分區演算法使用（含頭尾）
+        self.zone: Optional[Tuple[int, int]] = None      # used by the zoning algorithm (inclusive)
 
-    # ------------------------------------------------------------------ 查詢
+    # ------------------------------------------------------------------ queries
     @property
     def name(self) -> str:
         return f"E{self.id + 1}"
@@ -68,7 +68,7 @@ class Elevator:
         return False
 
     def should_stop_at(self, floor: int) -> bool:
-        """LOOK 規則：車內按鈕必停；同向呼叫停；反向呼叫只在折返點停。"""
+        """LOOK rule: always stop for car buttons; stop for calls in the travel direction; opposite calls only at the turning point."""
         if floor in self.car_calls:
             return True
         dirs = self.hall_calls.get(floor)
@@ -79,7 +79,7 @@ class Elevator:
             return True
         return not self.has_stops_beyond(floor, d)
 
-    # ------------------------------------------------------------------ 指令
+    # ------------------------------------------------------------------ commands
     def assign_hall_call(self, call: HallCall) -> None:
         self.hall_calls.setdefault(call.floor, set()).add(call.direction)
 
@@ -93,7 +93,7 @@ class Elevator:
     def press_button(self, floor: int) -> None:
         self.car_calls.add(floor)
 
-    # ------------------------------------------------------------------ 模擬
+    # ------------------------------------------------------------------ simulation
     def step(self, dt: float, on_doors_open: DoorHandler) -> None:
         if self.state is ElevatorState.DOORS_OPEN:
             self.door_timer -= dt
@@ -135,7 +135,7 @@ class Elevator:
             self.state = ElevatorState.IDLE
             return
         nf = math.floor(self.position + EPS) + 1 if sign > 0 else math.ceil(self.position - EPS) - 1
-        if not 0 <= nf < self.num_floors:  # 安全保護
+        if not 0 <= nf < self.num_floors:  # safety guard
             self.position = float(min(max(self.floor, 0), self.num_floors - 1))
             self.direction = Direction.IDLE
             self.state = ElevatorState.IDLE
@@ -179,9 +179,9 @@ class Elevator:
         moved = on_doors_open(self, serve)
         self.door_timer = self.config.door_time + self.config.board_time * moved
 
-    # ------------------------------------------------------------------ 估算
+    # ------------------------------------------------------------------ estimate
     def estimate_time_to(self, floor: int, direction: Direction) -> float:
-        """依 LOOK 路徑估算抵達 (floor, direction) 所需秒數，供排程演算法使用。"""
+        """Seconds to reach (floor, direction) along the LOOK route; used by the schedulers."""
         cfg = self.config
         pos = self.position
         stops = self.stop_floors() - {floor}
@@ -196,16 +196,16 @@ class Elevator:
         beyond = [x for x in stops if (x - pos) * s > EPS]
         extreme = max if s > 0 else min
         if direction is d and ahead:
-            # 順路：直接到達
+            # on the way: arrives directly
             dist = abs(floor - pos)
             n_stops = sum(1 for x in stops if (x - pos) * s > EPS and (floor - x) * s > EPS)
         elif direction is d.opposite:
-            # 反向：跑到折返點再回頭
+            # opposite direction: run to the turning point, then come back
             turn = extreme(beyond + [pos] + ([floor] if ahead else []))
             dist = abs(turn - pos) + abs(turn - floor)
             n_stops = sum(1 for x in stops if (x - floor) * s > EPS or (x - pos) * s > EPS)
         else:
-            # 同向但已經過：需要折返兩次
+            # same direction but already passed: two turns needed
             turn1 = extreme(beyond + [pos])
             turn2 = (min if s > 0 else max)(list(stops) + [floor])
             dist = abs(turn1 - pos) + abs(turn1 - turn2) + abs(floor - turn2)

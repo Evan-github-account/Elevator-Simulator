@@ -1,4 +1,4 @@
-"""排程演算法註冊表。新增演算法時在 SCHEDULERS 加一行即可，介面會自動出現。"""
+"""Algorithm registry. Add one line to SCHEDULERS for a new algorithm; it then appears in the GUI."""
 from typing import Dict, Type
 
 from .base import Scheduler

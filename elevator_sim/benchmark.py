@@ -1,4 +1,4 @@
-"""無介面批次比較：同一組亂數種子、同一批乘客，跑每個演算法並比較指標。"""
+"""Batch comparison without the GUI: every algorithm runs on the same random seed and passengers."""
 from __future__ import annotations
 
 from typing import Callable, Dict, List, Optional
@@ -28,15 +28,15 @@ def run_benchmark(num_floors: int = 12, num_elevators: int = 4,
 
 
 COLUMNS = [
-    ("algorithm", "演算法", "{}"),
-    ("completed", "完成人數", "{:d}"),
-    ("avg_wait", "平均等待(s)", "{:.1f}"),
-    ("max_wait", "最長等待(s)", "{:.1f}"),
-    ("long_wait_pct", "等待>60s(%)", "{:.1f}"),
-    ("avg_ride", "平均乘坐(s)", "{:.1f}"),
-    ("avg_journey", "平均總時程(s)", "{:.1f}"),
-    ("distance", "總行駛(層)", "{:.0f}"),
-    ("stops", "停靠次數", "{:d}"),
+    ("algorithm", "Algorithm", "{}"),
+    ("completed", "Delivered", "{:d}"),
+    ("avg_wait", "Avg wait (s)", "{:.1f}"),
+    ("max_wait", "Max wait (s)", "{:.1f}"),
+    ("long_wait_pct", "Wait > 60 s (%)", "{:.1f}"),
+    ("avg_ride", "Avg ride (s)", "{:.1f}"),
+    ("avg_journey", "Avg journey (s)", "{:.1f}"),
+    ("distance", "Floors travelled", "{:.0f}"),
+    ("stops", "Stops", "{:d}"),
 ]
 
 

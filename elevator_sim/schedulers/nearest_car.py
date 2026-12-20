@@ -9,9 +9,10 @@ from .base import Scheduler
 
 class NearestCarScheduler(Scheduler):
     key = "nearest"
-    label = "最近電梯 (Nearest Car)"
-    description = ("經典 Figure-of-Suitability：同向且朝呼叫前進的電梯分數最高，"
-                   "反向接近次之，遠離中的電梯分數最低。")
+    label = "Nearest car"
+    description = ("Classic figure of suitability: an elevator moving towards the call in the same "
+                   "direction scores highest, one approaching in the opposite direction next, "
+                   "and one moving away lowest.")
 
     def suitability(self, e: Elevator, call: HallCall, num_floors: int) -> float:
         n = num_floors - 1
@@ -29,7 +30,7 @@ class NearestCarScheduler(Scheduler):
         return fs
 
     def select(self, call: HallCall, candidates: List[Elevator], building) -> Elevator:
-        # 同分時選待辦樓層較少的電梯
+        # on a tie, prefer the elevator with fewer pending stops
         return max(candidates,
                    key=lambda e: (self.suitability(e, call, building.num_floors),
                                   -len(e.stop_floors()), -e.id))

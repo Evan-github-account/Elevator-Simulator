@@ -9,9 +9,9 @@ from .base import Scheduler
 
 class ZoningScheduler(Scheduler):
     key = "zoning"
-    label = "分區服務 (Zoning)"
-    description = ("把 2F 以上樓層平均切成區段，每台電梯負責一區；大廳 (1F) 由所有電梯共用。"
-                   "區內以 ETA 挑選。")
+    label = "Zoning"
+    description = ("Floors from 2F up are split into equal zones, one per elevator; the lobby (1F) "
+                   "is shared by all. Within a zone, ETA picks the car.")
 
     def reset(self, building) -> None:
         elevators = building.elevators

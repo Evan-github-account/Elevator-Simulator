@@ -1,7 +1,7 @@
-"""乘客流量產生器（Poisson 到達）。
+"""Passenger generator (Poisson arrivals).
 
-乘客出現時只決定「在哪層、按上還是下」；
-進電梯後才由 pick_destination() 隨機按一個該方向的樓層。
+A new passenger only decides the floor and whether to press up or down;
+inside the car pick_destination() presses a random floor in that direction.
 """
 from __future__ import annotations
 
@@ -17,10 +17,10 @@ if TYPE_CHECKING:
 
 
 class TrafficPattern(Enum):
-    UNIFORM = "均勻 (樓層間隨機)"
-    UP_PEAK = "上班尖峰 (大廳→樓上)"
-    DOWN_PEAK = "下班尖峰 (樓上→大廳)"
-    LUNCH = "午餐時段 (雙向)"
+    UNIFORM = "Uniform (random floors)"
+    UP_PEAK = "Up peak (lobby → upper floors)"
+    DOWN_PEAK = "Down peak (upper floors → lobby)"
+    LUNCH = "Lunch (both ways)"
 
     @classmethod
     def from_label(cls, label: str) -> "TrafficPattern":
@@ -32,12 +32,12 @@ class TrafficPattern(Enum):
 
 def pick_destination(pattern: Optional[TrafficPattern], origin: int, direction: Direction,
                      u: float, num_floors: int) -> int:
-    """乘客進入車廂後隨機按的樓層（一定與所按的方向一致）。"""
+    """The random floor a passenger presses inside the car (always in the direction they pressed)."""
     if direction is Direction.UP:
         floors = list(range(origin + 1, num_floors))
     else:
         floors = list(range(origin - 1, -1, -1))
-    # 尖峰時段往下的人大多是去大廳
+    # at peak times most people going down go to the lobby
     if (direction is Direction.DOWN and pattern in (TrafficPattern.DOWN_PEAK, TrafficPattern.LUNCH)):
         if u < 0.85:
             return 0
@@ -69,7 +69,7 @@ class TrafficGenerator:
             k += 1
 
     def sample(self, n: int) -> Tuple[int, Direction]:
-        """回傳 (出現樓層, 按的方向)。"""
+        """Return (floor the passenger appears on, direction pressed)."""
         r = self.rng.random()
         if self.pattern is TrafficPattern.UP_PEAK and r < 0.85:
             return 0, Direction.UP
@@ -80,6 +80,6 @@ class TrafficGenerator:
                 return self.rng.randrange(1, n), Direction.DOWN
             if r < 0.90:
                 return 0, Direction.UP
-        # 均勻：方向機率與上下方樓層數成正比
+        # uniform: the chance of each direction is proportional to the floors above / below
         o = self.rng.randrange(n)
         return o, (Direction.UP if self.rng.randrange(n - 1) >= o else Direction.DOWN)

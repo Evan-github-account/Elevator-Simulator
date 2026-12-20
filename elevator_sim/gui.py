@@ -1,4 +1,4 @@
-"""tkinter 圖形介面。"""
+"""tkinter GUI."""
 from __future__ import annotations
 
 import random
@@ -22,9 +22,9 @@ LINE = "#343b50"
 TEXT = "#e6e9f0"
 MUTED = "#5d6680"
 DOOR_LIGHT = "#fbefc0"
-FONT = "Microsoft JhengHei UI"
+FONT = "Segoe UI"
 
-BTN_X = {Direction.UP: 68, Direction.DOWN: 108}   # 左側樓層按鈕的 x 座標
+BTN_X = {Direction.UP: 68, Direction.DOWN: 108}   # x of the hall call buttons on the left
 FRAME_MS = 30
 MAX_STEP = 0.05
 
@@ -38,7 +38,7 @@ def _blend(c1: str, c2: str, t: float) -> str:
 class ElevatorApp(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
-        self.title("多電梯群控排程模擬器")
+        self.title("Elevator Group Control Simulator")
         self.geometry("1360x860")
         self.minsize(1100, 680)
         self.configure(bg=BG)
@@ -50,7 +50,7 @@ class ElevatorApp(tk.Tk):
         self.var_rate = tk.DoubleVar(value=12.0)
         self.var_speed = tk.DoubleVar(value=3.0)
         self.var_mode = tk.StringVar(value="auto")
-        self.var_car = tk.IntVar(value=0)   # 全人工面板目前操作的電梯
+        self.var_car = tk.IntVar(value=0)   # elevator operated by the manual car panel
         self.var_bench_dur = tk.IntVar(value=1800)
         self.running = True
         self.frame = 0
@@ -108,8 +108,8 @@ class ElevatorApp(tk.Tk):
         side.grid_propagate(False)
         side.columnconfigure(0, weight=1)
 
-        # --- 演算法
-        f_alg = ttk.LabelFrame(side, text="排程演算法", padding=8)
+        # --- algorithm
+        f_alg = ttk.LabelFrame(side, text="Dispatching algorithm", padding=8)
         f_alg.grid(row=0, column=0, sticky="ew", pady=(0, 8))
         f_alg.columnconfigure(0, weight=1)
         cb = ttk.Combobox(f_alg, textvariable=self.var_algo, state="readonly",
@@ -119,28 +119,28 @@ class ElevatorApp(tk.Tk):
         self.lbl_desc = ttk.Label(f_alg, style="Muted.TLabel", wraplength=340, justify="left")
         self.lbl_desc.grid(row=1, column=0, sticky="ew", pady=(6, 0))
 
-        # --- 大樓設定
-        f_cfg = ttk.LabelFrame(side, text="大樓設定（需按「套用並重設」）", padding=8)
+        # --- building settings
+        f_cfg = ttk.LabelFrame(side, text="Building (press \"Apply and reset\")", padding=8)
         f_cfg.grid(row=1, column=0, sticky="ew", pady=(0, 8))
-        for i, (txt, var, lo, hi) in enumerate([("樓層數", self.var_floors, 2, 40),
-                                                 ("電梯數", self.var_elevs, 1, 8)]):
+        for i, (txt, var, lo, hi) in enumerate([("Floors", self.var_floors, 2, 40),
+                                                 ("Elevators", self.var_elevs, 1, 8)]):
             ttk.Label(f_cfg, text=txt).grid(row=0, column=i * 2, sticky="w", padx=(0, 4))
             ttk.Spinbox(f_cfg, from_=lo, to=hi, textvariable=var, width=4).grid(
                 row=0, column=i * 2 + 1, sticky="w", padx=(0, 10))
 
-        # --- 操作模式 + 速度
-        f_mode = ttk.LabelFrame(side, text="操作模式", padding=8)
+        # --- operating mode + speed
+        f_mode = ttk.LabelFrame(side, text="Operating mode", padding=8)
         f_mode.grid(row=2, column=0, sticky="ew", pady=(0, 8))
         f_mode.columnconfigure(1, weight=1)
         mf = ttk.Frame(f_mode)
         mf.grid(row=0, column=0, columnspan=3, sticky="ew")
-        for i, (val, txt) in enumerate((("auto", "自動模擬"), ("manual", "全人工按鈕"))):
+        for i, (val, txt) in enumerate((("auto", "Automatic"), ("manual", "Fully manual"))):
             tk.Radiobutton(mf, text=txt, value=val, variable=self.var_mode, indicatoron=0,
                            command=self._on_mode_change, font=(FONT, 10, "bold"), width=12,
                            bg="#2d3346", fg=TEXT, selectcolor="#3d6fd9", activebackground="#46557c",
                            activeforeground=TEXT, relief="flat", bd=0, pady=4).grid(
                 row=0, column=i, padx=(0, 6))
-        ttk.Label(f_mode, text="模擬速度").grid(row=1, column=0, sticky="w", pady=(8, 0))
+        ttk.Label(f_mode, text="Simulation speed").grid(row=1, column=0, sticky="w", pady=(8, 0))
         self.lbl_speed = ttk.Label(f_mode, width=6)
         ttk.Scale(f_mode, from_=0.5, to=30, variable=self.var_speed,
                   command=lambda _=None: self._update_speed_label()).grid(
@@ -149,24 +149,24 @@ class ElevatorApp(tk.Tk):
         self.lbl_hint = ttk.Label(f_mode, style="Muted.TLabel", wraplength=340, justify="left")
         self.lbl_hint.grid(row=2, column=0, columnspan=3, sticky="w", pady=(6, 0))
 
-        # --- 自動模擬：乘客流量
-        self.f_tr = f_tr = ttk.LabelFrame(side, text="自動乘客流量", padding=8)
+        # --- automatic mode: passenger traffic
+        self.f_tr = f_tr = ttk.LabelFrame(side, text="Automatic passengers", padding=8)
         f_tr.grid(row=3, column=0, sticky="ew", pady=(0, 8))
         f_tr.columnconfigure(1, weight=1)
-        ttk.Label(f_tr, text="時段").grid(row=0, column=0, sticky="w")
+        ttk.Label(f_tr, text="Pattern").grid(row=0, column=0, sticky="w")
         cb2 = ttk.Combobox(f_tr, textvariable=self.var_pattern, state="readonly",
                            values=[p.value for p in TrafficPattern])
         cb2.grid(row=0, column=1, columnspan=2, sticky="ew", padx=(8, 0))
         cb2.bind("<<ComboboxSelected>>", self._on_traffic_change)
         self.lbl_rate = ttk.Label(f_tr, width=8)
-        ttk.Label(f_tr, text="叫梯頻率").grid(row=1, column=0, sticky="w", pady=(6, 0))
+        ttk.Label(f_tr, text="Call rate").grid(row=1, column=0, sticky="w", pady=(6, 0))
         ttk.Scale(f_tr, from_=0, to=80, variable=self.var_rate,
                   command=lambda _=None: self._on_traffic_change()).grid(
             row=1, column=1, sticky="ew", padx=8, pady=(6, 0))
         self.lbl_rate.grid(row=1, column=2, sticky="e", pady=(6, 0))
 
-        # --- 全人工：車廂內按鈕面板
-        self.f_car = f_car = ttk.LabelFrame(side, text="車廂內按鈕", padding=8)
+        # --- fully manual: car button panel
+        self.f_car = f_car = ttk.LabelFrame(side, text="Car buttons", padding=8)
         f_car.grid(row=3, column=0, sticky="ew", pady=(0, 8))
         self.f_car_sel = ttk.Frame(f_car)
         self.f_car_sel.pack(fill="x")
@@ -174,25 +174,25 @@ class ElevatorApp(tk.Tk):
         self.f_car_btns.pack(fill="x", pady=(6, 0))
         self.car_buttons: list[tk.Button] = []
 
-        # --- 控制
+        # --- controls
         f_ctl = ttk.Frame(side)
         f_ctl.grid(row=4, column=0, sticky="ew", pady=(0, 8))
         for i in range(3):
             f_ctl.columnconfigure(i, weight=1)
-        self.btn_run = ttk.Button(f_ctl, text="⏸ 暫停", command=self._toggle_run)
+        self.btn_run = ttk.Button(f_ctl, text="⏸ Pause", command=self._toggle_run)
         self.btn_run.grid(row=0, column=0, sticky="ew", padx=(0, 4))
-        ttk.Button(f_ctl, text="↻ 套用並重設", command=self._new_building).grid(
+        ttk.Button(f_ctl, text="↻ Apply and reset", command=self._new_building).grid(
             row=0, column=1, sticky="ew", padx=4)
-        ttk.Button(f_ctl, text="📊 演算法比較", style="Accent.TButton",
+        ttk.Button(f_ctl, text="📊 Compare", style="Accent.TButton",
                    command=self._open_benchmark).grid(row=0, column=2, sticky="ew", padx=(4, 0))
 
-        # --- 統計
-        f_st = ttk.LabelFrame(side, text="即時統計", padding=8)
+        # --- statistics
+        f_st = ttk.LabelFrame(side, text="Live statistics", padding=8)
         f_st.grid(row=5, column=0, sticky="ew", pady=(0, 8))
-        items = [("time", "模擬時間"), ("spawned", "產生乘客"), ("completed", "已送達"),
-                 ("calls", "亮燈呼叫"), ("stops", "停靠次數"), ("throughput", "每小時運量"),
-                 ("avg_wait", "平均等待"), ("max_wait", "最長等待"), ("long_wait_pct", "等待>60s"),
-                 ("avg_ride", "平均乘坐"), ("avg_journey", "平均總時程"), ("distance", "總行駛樓層")]
+        items = [("time", "Sim time"), ("spawned", "Passengers"), ("completed", "Delivered"),
+                 ("calls", "Lit calls"), ("stops", "Stops"), ("throughput", "Per hour"),
+                 ("avg_wait", "Avg wait"), ("max_wait", "Max wait"), ("long_wait_pct", "Wait > 60 s"),
+                 ("avg_ride", "Avg ride"), ("avg_journey", "Avg journey"), ("distance", "Floors run")]
         for i, (k, txt) in enumerate(items):
             r, c = divmod(i, 2)
             ttk.Label(f_st, text=txt).grid(row=r, column=c * 2, sticky="w", padx=(0, 6))
@@ -201,25 +201,25 @@ class ElevatorApp(tk.Tk):
             ttk.Label(f_st, textvariable=v, style="Stat.TLabel", width=9).grid(
                 row=r, column=c * 2 + 1, sticky="w", padx=(0, 10))
 
-        # --- 派送紀錄 / 電梯狀態（分頁，節省空間）
+        # --- dispatch log / elevator status (tabs, to save space)
         nb = ttk.Notebook(side)
         nb.grid(row=6, column=0, sticky="nsew")
         side.rowconfigure(6, weight=1)
         self.txt_log = tk.Text(nb, height=5, bg="#1f2433", fg="#b9c2d6", font=("Consolas", 9),
                                relief="flat", wrap="none", state="disabled")
-        nb.add(self.txt_log, text=" 派送紀錄 ")
-        cols = (("name", "電梯", 48), ("floor", "樓層", 48), ("dir", "方向", 44),
-                ("state", "狀態", 52), ("stops", "停靠清單", 150))
+        nb.add(self.txt_log, text=" Dispatch log ")
+        cols = (("name", "Car", 44), ("floor", "Floor", 48), ("dir", "Dir", 40),
+                ("state", "State", 80), ("stops", "Stops", 130))
         self.tree = ttk.Treeview(nb, columns=[c[0] for c in cols], show="headings", height=5)
         for key, txt, w in cols:
             self.tree.heading(key, text=txt)
             self.tree.column(key, width=w, anchor="center", stretch=(key == "stops"))
-        nb.add(self.tree, text=" 電梯狀態 ")
+        nb.add(self.tree, text=" Elevator status ")
 
         self._update_speed_label()
         self._update_desc()
 
-    # ================================================================ 事件
+    # ================================================================ events
     def _current_key(self) -> str:
         return key_from_label(self.var_algo.get())
 
@@ -234,30 +234,30 @@ class ElevatorApp(tk.Tk):
         self.building.set_scheduler(create_scheduler(self._current_key()))
 
     def _on_traffic_change(self, _evt=None) -> None:
-        self.lbl_rate.configure(text=f"{self.var_rate.get():.0f} 次/分")
+        self.lbl_rate.configure(text=f"{self.var_rate.get():.0f} /min")
         if hasattr(self, "traffic"):
             self.traffic.pattern = TrafficPattern.from_label(self.var_pattern.get())
             self.traffic.rate_per_min = self.var_rate.get()
 
     def _toggle_run(self) -> None:
         self.running = not self.running
-        self.btn_run.configure(text="⏸ 暫停" if self.running else "▶ 繼續")
+        self.btn_run.configure(text="⏸ Pause" if self.running else "▶ Resume")
 
     def _read_int(self, var: tk.IntVar, lo: int, hi: int, name: str) -> int:
         try:
             v = int(var.get())
         except (tk.TclError, ValueError):
-            raise ValueError(f"{name}必須是整數")
+            raise ValueError(f"{name} must be an integer")
         if not lo <= v <= hi:
-            raise ValueError(f"{name}需介於 {lo} ~ {hi}")
+            raise ValueError(f"{name} must be between {lo} and {hi}")
         return v
 
     def _new_building(self) -> None:
         try:
-            floors = self._read_int(self.var_floors, 2, 40, "樓層數")
-            elevs = self._read_int(self.var_elevs, 1, 8, "電梯數")
+            floors = self._read_int(self.var_floors, 2, 40, "Floors")
+            elevs = self._read_int(self.var_elevs, 1, 8, "Elevators")
         except ValueError as e:
-            messagebox.showerror("設定錯誤", str(e))
+            messagebox.showerror("Invalid setting", str(e))
             return
         self.traffic = TrafficGenerator(TrafficPattern.from_label(self.var_pattern.get()),
                                         self.var_rate.get())
@@ -269,7 +269,7 @@ class ElevatorApp(tk.Tk):
         self._rebuild_car_panel()
         self._on_mode_change()
 
-    # ---------------------------------------------------------------- 模式
+    # ---------------------------------------------------------------- mode
     @property
     def manual(self) -> bool:
         return self.var_mode.get() == "manual"
@@ -279,22 +279,22 @@ class ElevatorApp(tk.Tk):
         if self.manual:
             self.f_tr.grid_remove()
             self.f_car.grid()
-            self.lbl_hint.configure(text="全人工：不會自動產生乘客。點左側 ▲/▼ 叫梯；"
-                                         "點電梯井的某一層或下方面板，按該電梯車廂內的樓層。")
+            self.lbl_hint.configure(text="Fully manual: no automatic passengers. Click ▲ / ▼ on the left to call; "
+                                         "click a floor in a shaft, or use the panel below, to press that car's floor button.")
         else:
             self.f_car.grid_remove()
             self.f_tr.grid()
-            self.lbl_hint.configure(text="自動模擬：依時段與頻率隨機產生乘客，進電梯後隨機按樓層。"
-                                         "也可以點左側 ▲/▼ 加入一位乘客。")
+            self.lbl_hint.configure(text="Automatic: passengers arrive at random by the pattern and rate, then press a random floor "
+                                         "inside the car. Click ▲ / ▼ on the left to add a passenger.")
 
-    # ---------------------------------------------------------------- 車廂按鈕面板
+    # ---------------------------------------------------------------- car button panel
     def _rebuild_car_panel(self) -> None:
         for w in self.f_car_sel.winfo_children() + self.f_car_btns.winfo_children():
             w.destroy()
         b = self.building
         if self.var_car.get() >= len(b.elevators):
             self.var_car.set(0)
-        ttk.Label(self.f_car_sel, text="操作電梯").pack(side="left", padx=(0, 6))
+        ttk.Label(self.f_car_sel, text="Elevator").pack(side="left", padx=(0, 6))
         for i, e in enumerate(b.elevators):
             color = PALETTE[i % len(PALETTE)]
             tk.Radiobutton(self.f_car_sel, text=e.name, value=i, variable=self.var_car, indicatoron=0,
@@ -304,7 +304,7 @@ class ElevatorApp(tk.Tk):
         cols = 8
         n = b.num_floors
         self.car_buttons = [None] * n  # type: ignore[list-item]
-        for idx, f in enumerate(range(n - 1, -1, -1)):   # 由高樓層往下排
+        for idx, f in enumerate(range(n - 1, -1, -1)):   # highest floor first
             r, c = divmod(idx, cols)
             btn = tk.Button(self.f_car_btns, text=str(f + 1), width=3, font=("Consolas", 9, "bold"),
                             relief="flat", bd=0, bg="#2d3346", fg=TEXT, activebackground="#46557c",
@@ -320,7 +320,7 @@ class ElevatorApp(tk.Tk):
             return
         e = b.elevators[i]
         color = PALETTE[i % len(PALETTE)]
-        self.f_car.configure(text=f"{e.name} 車廂內按鈕（目前 {e.floor + 1}F {e.direction.symbol}）")
+        self.f_car.configure(text=f"{e.name} car buttons (now {e.floor + 1}F {e.direction.symbol})")
         for f, btn in enumerate(self.car_buttons):
             lit = f in e.car_calls
             btn.configure(bg=color if lit else "#2d3346", fg="#ffffff" if lit else TEXT)
@@ -330,7 +330,7 @@ class ElevatorApp(tk.Tk):
         self.var_car.set(idx)
         self._refresh_car_panel()
 
-    # ---------------------------------------------------------------- 畫布點擊
+    # ---------------------------------------------------------------- canvas clicks
     def _on_canvas_click(self, evt) -> None:
         g = self._geom
         if not g:
@@ -340,7 +340,7 @@ class ElevatorApp(tk.Tk):
         if not 0 <= f < n:
             return
         if evt.x > g["left_w"]:
-            # 點電梯井 → 按那台電梯車廂內的該樓層
+            # click in a shaft -> press that floor inside that elevator
             for i, (x0, x1) in enumerate(g["shafts"]):
                 if x0 <= evt.x <= x1:
                     self._press_car(i, f)
@@ -348,7 +348,7 @@ class ElevatorApp(tk.Tk):
             return
         valid = [d for d in (Direction.UP, Direction.DOWN)
                  if not ((d is Direction.UP and f == n - 1) or (d is Direction.DOWN and f == 0))]
-        # 點在 ▲ / ▼ 上就按該鍵，點其他地方則隨機
+        # a click on ▲ / ▼ presses it; elsewhere a random direction
         clicked = [d for d in valid if abs(evt.x - BTN_X[d]) <= 18]
         d = clicked[0] if clicked else random.choice(valid)
         if self.manual:
@@ -356,7 +356,7 @@ class ElevatorApp(tk.Tk):
         else:
             self.building.add_passenger(f, d)
 
-    # ================================================================ 主迴圈
+    # ================================================================ main loop
     def _loop(self) -> None:
         now = time.perf_counter()
         real_dt = min(now - self._last, 0.1)
@@ -373,7 +373,7 @@ class ElevatorApp(tk.Tk):
             self._update_panels()
         self.after(FRAME_MS, self._loop)
 
-    # ================================================================ 繪圖
+    # ================================================================ drawing
     def _draw(self) -> None:
         c = self.canvas
         W, H = c.winfo_width(), c.winfo_height()
@@ -396,7 +396,7 @@ class ElevatorApp(tk.Tk):
         def cy_of(pos: float) -> float:
             return bottom_y - (pos + 0.5) * fh
 
-        # 樓層列
+        # floor rows
         for f in range(n):
             y0, y1 = bottom_y - (f + 1) * fh, bottom_y - f * fh
             if f % 2 == 0:
@@ -404,7 +404,7 @@ class ElevatorApp(tk.Tk):
             c.create_line(0, y1, W, y1, fill=LINE)
             cy = (y0 + y1) / 2
             c.create_text(12, cy, text=f"{f + 1}F", anchor="w", fill=TEXT, font=(FONT, fsz, "bold"))
-            # 樓層按鈕：只顯示是否被按下（亮燈顏色 = 負責的電梯），不顯示人數
+            # hall buttons show only whether they are pressed (lit colour = assigned elevator), not how many wait
             for d, x in ((Direction.UP, BTN_X[Direction.UP]), (Direction.DOWN, BTN_X[Direction.DOWN])):
                 if (d is Direction.UP and f == n - 1) or (d is Direction.DOWN and f == 0):
                     continue
@@ -419,9 +419,9 @@ class ElevatorApp(tk.Tk):
                     c.create_oval(x - rr, cy - rr, x + rr, cy + rr, fill="", outline="#3d4560")
                     c.create_text(x, cy, text=d.symbol, fill=MUTED, font=(FONT, fsz, "bold"))
         c.create_line(left_w, top, left_w, bottom_y, fill=LINE)
-        c.create_text(12, top - 20, text="樓層   呼叫按鈕", anchor="w", fill="#9aa3b8", font=(FONT, 9))
+        c.create_text(12, top - 20, text="Floor   Call buttons", anchor="w", fill="#9aa3b8", font=(FONT, 9))
 
-        # 電梯井
+        # shafts
         for i, e in enumerate(b.elevators):
             color = PALETTE[i % len(PALETTE)]
             x0 = x_start + i * (sw + gap)
@@ -438,7 +438,7 @@ class ElevatorApp(tk.Tk):
             c.create_text((x0 + x1) / 2, top - 22, text=e.name, fill=color, font=(FONT, 12, "bold"))
             c.create_rectangle(x0, top - 8, x1, top - 4, fill=color, outline="")
 
-            # 停靠標記：右側圓點 = 車內按鈕；左側三角 = 指派的樓層呼叫
+            # stop marks: dot on the right = car button; triangle on the left = assigned hall call
             r = max(2.5, min(5, fh * 0.15))
             for f in e.car_calls:
                 cy = cy_of(f)
@@ -446,11 +446,11 @@ class ElevatorApp(tk.Tk):
             for f, dirs in e.hall_calls.items():
                 cy = cy_of(f)
                 for d in dirs:
-                    dy = r if d is Direction.UP else -r   # 底邊在下 → 尖端朝上
+                    dy = r if d is Direction.UP else -r   # base at the bottom -> tip points up
                     c.create_polygon(x0 + 5, cy + dy, x0 + 5 + r * 2, cy + dy,
                                      x0 + 5 + r, cy - dy, fill="", outline=color, width=1.5)
 
-            # 車廂
+            # car
             ch = min(fh * 0.84, 70)
             cw = sw * 0.62
             cx, cy = (x0 + x1) / 2, cy_of(e.position)
@@ -503,19 +503,19 @@ class ElevatorApp(tk.Tk):
             self.txt_log.insert("end", "\n".join(list(b.log)[-40:][::-1]))
             self.txt_log.configure(state="disabled")
 
-    # ================================================================ 演算法比較
+    # ================================================================ algorithm comparison
     def _open_benchmark(self) -> None:
         win = tk.Toplevel(self)
-        win.title("演算法比較（相同乘客流量）")
+        win.title("Algorithm comparison (same passengers)")
         win.geometry("980x380")
         win.configure(bg="#232838")
         top = ttk.Frame(win, padding=10)
         top.pack(fill="x")
-        ttk.Label(top, text="模擬時長(秒)").pack(side="left")
+        ttk.Label(top, text="Simulated time (s)").pack(side="left")
         ttk.Spinbox(top, from_=300, to=14400, increment=300, textvariable=self.var_bench_dur,
                     width=7).pack(side="left", padx=6)
         lbl = ttk.Label(top, style="Muted.TLabel")
-        btn = ttk.Button(top, text="開始比較", style="Accent.TButton")
+        btn = ttk.Button(top, text="Run comparison", style="Accent.TButton")
         btn.pack(side="left", padx=6)
         lbl.pack(side="left", padx=10)
 
@@ -527,26 +527,26 @@ class ElevatorApp(tk.Tk):
 
         def start() -> None:
             try:
-                floors = self._read_int(self.var_floors, 2, 40, "樓層數")
-                elevs = self._read_int(self.var_elevs, 1, 8, "電梯數")
-                dur = self._read_int(self.var_bench_dur, 60, 14400, "模擬時長")
+                floors = self._read_int(self.var_floors, 2, 40, "Floors")
+                elevs = self._read_int(self.var_elevs, 1, 8, "Elevators")
+                dur = self._read_int(self.var_bench_dur, 60, 14400, "Simulated time")
             except ValueError as err:
-                messagebox.showerror("設定錯誤", str(err), parent=win)
+                messagebox.showerror("Invalid setting", str(err), parent=win)
                 return
             pattern = TrafficPattern.from_label(self.var_pattern.get())
             rate = self.var_rate.get()
             btn.state(["disabled"])
             tree.delete(*tree.get_children())
-            desc = f"{floors} 層 / {elevs} 台 / {pattern.value} / 叫梯 {rate:.0f} 次/分"
+            desc = f"{floors} floors / {elevs} elevators / {pattern.value} / {rate:.0f} calls/min"
 
             def progress(name: str) -> None:
-                self.after(0, lambda: lbl.configure(text=f"執行中：{name} …  ({desc})"))
+                self.after(0, lambda: lbl.configure(text=f"Running: {name} …  ({desc})"))
 
             def work() -> None:
                 try:
                     res = run_benchmark(floors, elevs, pattern, rate, float(dur), progress=progress)
                 except Exception as err:  # noqa: BLE001
-                    self.after(0, lambda: (messagebox.showerror("錯誤", str(err), parent=win),
+                    self.after(0, lambda: (messagebox.showerror("Error", str(err), parent=win),
                                            btn.state(["!disabled"])))
                     return
                 self.after(0, lambda: done(res))
@@ -559,7 +559,7 @@ class ElevatorApp(tk.Tk):
                     tree.insert("", "end", values=format_row(r),
                                 tags=("best",) if r is best else ())
                 tree.tag_configure("best", background="#2e4a35")
-                lbl.configure(text=f"完成（{desc}）— 綠色為平均等待最短")
+                lbl.configure(text=f"Done ({desc}) - green = shortest average wait")
                 btn.state(["!disabled"])
 
             threading.Thread(target=work, daemon=True).start()

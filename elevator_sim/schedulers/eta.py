@@ -9,12 +9,13 @@ from .base import Scheduler
 
 class ETAScheduler(Scheduler):
     key = "eta"
-    label = "最短預估時間 (ETA)"
-    description = ("模擬每台電梯沿 LOOK 路徑到達呼叫樓層的時間（含中途停靠），"
-                   "選最小者；並每秒重新評估，若有明顯更快的電梯就動態改派。")
+    label = "Shortest ETA"
+    description = ("Simulates each elevator's arrival time at the calling floor along its LOOK route "
+                   "(including stops on the way) and picks the smallest; re-evaluates every second "
+                   "and reassigns the call if another elevator is clearly faster.")
 
-    reassign_interval = 1.0   # 秒
-    reassign_margin = 4.0     # 至少快這麼多秒才改派，避免來回震盪
+    reassign_interval = 1.0   # seconds
+    reassign_margin = 4.0     # reassign only if at least this many seconds faster, to avoid flip-flopping
 
     def reset(self, building) -> None:
         self._acc = 0.0

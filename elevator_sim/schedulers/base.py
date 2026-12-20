@@ -1,10 +1,10 @@
-"""排程演算法介面（Strategy Pattern）。
+"""Group-control algorithm interface (Strategy pattern).
 
-新增演算法步驟：
-  1. 繼承 Scheduler，設定 key / label / description
-  2. 實作 select()：從候選電梯挑一台負責這個樓層呼叫
-  3. （選用）覆寫 reset() 做初始化、on_tick() 做動態改派
-  4. 在 schedulers/__init__.py 的 SCHEDULERS 註冊
+To add an algorithm:
+  1. subclass Scheduler and set key / label / description
+  2. implement select(): pick one of the candidate elevators to serve the hall call
+  3. (optional) override reset() for initialisation and on_tick() for dynamic reassignment
+  4. register it in SCHEDULERS in schedulers/__init__.py
 """
 from __future__ import annotations
 
@@ -24,16 +24,16 @@ class Scheduler(ABC):
     description: str = ""
 
     def reset(self, building: "Building") -> None:
-        """建立 / 切換演算法時呼叫。"""
+        """Called when the algorithm is created or switched to."""
 
     @abstractmethod
     def select(self, call: HallCall, candidates: List[Elevator], building: "Building") -> Elevator:
-        """決定由哪台電梯服務此呼叫。"""
+        """Choose the elevator that serves this call."""
 
     def on_tick(self, building: "Building", dt: float) -> None:
-        """每個模擬子步呼叫，可用於動態改派。"""
+        """Called every simulation sub-step; can be used for dynamic reassignment."""
 
-    # 共用工具 -------------------------------------------------------------
+    # shared helpers -------------------------------------------------------------
     @staticmethod
     def eta_cost(e: Elevator, call: HallCall) -> float:
         return e.estimate_time_to(call.floor, call.direction)

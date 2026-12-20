@@ -1,4 +1,4 @@
-"""基本資料模型：方向、乘客、樓層呼叫。"""
+"""Basic data model: direction, passenger, hall call."""
 from __future__ import annotations
 
 import itertools
@@ -35,7 +35,7 @@ class Direction(Enum):
 
 @dataclass(frozen=True)
 class HallCall:
-    """樓層外的呼叫按鈕（樓層 + 方向）。"""
+    """A hall call button outside the elevator (floor + direction)."""
     floor: int
     direction: Direction
 
@@ -48,11 +48,12 @@ _passenger_ids = itertools.count(1)
 
 @dataclass
 class Passenger:
-    """乘客在樓層只按上/下鍵；進入車廂後才隨機按目的樓層（destination 在上車前為 None）。"""
+    """A passenger presses only up / down at the floor and picks a random destination inside the car
+    (destination is None until boarding)."""
     origin: int
     direction: Direction
     spawn_time: float
-    choice: float = 0.5   # 上車時用來隨機選樓層的亂數 [0,1)，產生時就抽好，確保演算法比較時乘客行為一致
+    choice: float = 0.5   # random number [0, 1) used to pick the floor on boarding; drawn at creation so passengers behave the same for every algorithm
     destination: Optional[int] = None
     id: int = field(default_factory=lambda: next(_passenger_ids))
     board_time: Optional[float] = None

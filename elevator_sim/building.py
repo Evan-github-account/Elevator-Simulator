@@ -1,4 +1,4 @@
-"""大樓模擬核心：管理電梯、等待乘客、樓層呼叫派送與統計。"""
+"""Building simulation core: elevators, waiting passengers, hall-call dispatch and statistics."""
 from __future__ import annotations
 
 import math
@@ -25,9 +25,9 @@ class Building:
     def __init__(self, config: SimConfig, scheduler: Scheduler,
                  traffic: Optional[TrafficGenerator] = None):
         if config.num_floors < 2:
-            raise ValueError("樓層數至少為 2")
+            raise ValueError("A building needs at least 2 floors")
         if config.num_elevators < 1:
-            raise ValueError("電梯數至少為 1")
+            raise ValueError("A building needs at least 1 elevator")
         self.config = config
         self.num_floors = config.num_floors
         self.time = 0.0
@@ -36,18 +36,18 @@ class Building:
             for i in range(config.num_elevators)
         ]
         self.waiting: Dict[HallCall, Deque[Passenger]] = {}
-        self.hall_calls: Dict[HallCall, Elevator] = {}   # 呼叫 -> 被指派電梯
+        self.hall_calls: Dict[HallCall, Elevator] = {}   # call -> assigned elevator
         self.completed: List[Passenger] = []
         self.wait_times: List[float] = []
         self.total_spawned = 0
         self.log: Deque[str] = deque(maxlen=300)
         self.log_counter = 0
         self.traffic = traffic
-        self.auto_traffic = True   # False = 全人工模式：不自動產生乘客
+        self.auto_traffic = True   # False = fully manual mode: no automatic passengers
         self.scheduler = scheduler
         scheduler.reset(self)
 
-    # ------------------------------------------------------------------ 工具
+    # ------------------------------------------------------------------ helpers
     def _log(self, msg: str) -> None:
         m, s = divmod(int(self.time), 60)
         self.log.append(f"[{m:02d}:{s:02d}] {msg}")
@@ -57,7 +57,7 @@ class Building:
         q = self.waiting.get(call)
         return len(q) if q else 0
 
-    # ------------------------------------------------------------------ 排程
+    # ------------------------------------------------------------------ scheduling
     def set_scheduler(self, scheduler: Scheduler) -> None:
         for e in self.elevators:
             e.zone = None
@@ -67,14 +67,14 @@ class Building:
             owner.cancel_hall_call(call)
             del self.hall_calls[call]
             self._dispatch(call)
-        self._log(f"切換演算法 → {scheduler.label}")
+        self._log(f"Algorithm switched → {scheduler.label}")
 
     def _dispatch(self, call: HallCall, exclude: Optional[Elevator] = None) -> None:
         candidates = [e for e in self.elevators if e is not exclude] or list(self.elevators)
         elev = self.scheduler.select(call, candidates, self)
         elev.assign_hall_call(call)
         self.hall_calls[call] = elev
-        self._log(f"{call} 指派 → {elev.name}")
+        self._log(f"{call} assigned → {elev.name}")
 
     def reassign(self, call: HallCall, new: Elevator) -> None:
         old = self.hall_calls.get(call)
@@ -83,21 +83,21 @@ class Building:
         old.cancel_hall_call(call)
         new.assign_hall_call(call)
         self.hall_calls[call] = new
-        self._log(f"{call} 改派 {old.name} → {new.name}")
+        self._log(f"{call} reassigned {old.name} → {new.name}")
 
-    # ------------------------------------------------------------------ 乘客
+    # ------------------------------------------------------------------ passengers
     def _check_hall_button(self, floor: int, direction: Direction) -> None:
         if not 0 <= floor < self.num_floors:
-            raise ValueError(f"無效的樓層 {floor}")
+            raise ValueError(f"Invalid floor {floor}")
         if (direction is Direction.IDLE or (direction is Direction.UP and floor == self.num_floors - 1)
                 or (direction is Direction.DOWN and floor == 0)):
-            raise ValueError(f"{floor + 1}F 不能按 {direction.symbol}")
+            raise ValueError(f"{floor + 1}F has no {direction.symbol} button")
 
-    # ------------------------------------------------------------------ 全人工操作
+    # ------------------------------------------------------------------ fully manual operation
     def press_hall_button(self, floor: int, direction: Direction) -> None:
-        """人工按樓層外的 ▲/▼（不產生模擬乘客）。"""
+        """Press ▲ / ▼ outside the elevator by hand (no simulated passenger)."""
         self._check_hall_button(floor, direction)
-        for e in self.elevators:   # 同向電梯正在這層開門 → 延長開門即可
+        for e in self.elevators:   # an elevator going this way has its doors open here -> just keep them open
             if (e.state is ElevatorState.DOORS_OPEN and e.floor == floor
                     and e.direction in (direction, Direction.IDLE)):
                 e.direction = direction
@@ -105,28 +105,28 @@ class Building:
                 return
         call = HallCall(floor, direction)
         if call not in self.hall_calls:
-            self._log(f"人工按下 {call}")
+            self._log(f"Hall button {call} pressed")
             self._dispatch(call)
 
     def press_car_button(self, elevator_index: int, floor: int) -> None:
-        """人工按某台電梯車廂內的樓層鍵。"""
+        """Press a floor button inside one elevator's car by hand."""
         e = self.elevators[elevator_index]
         if not 0 <= floor < self.num_floors:
-            raise ValueError(f"無效的樓層 {floor}")
+            raise ValueError(f"Invalid floor {floor}")
         if e.state is ElevatorState.DOORS_OPEN and e.floor == floor:
-            e.door_timer = max(e.door_timer, e.config.door_time)   # 就在這層 → 重新開門
+            e.door_timer = max(e.door_timer, e.config.door_time)   # already on this floor -> reopen the doors
             return
         if floor not in e.car_calls:
             e.press_button(floor)
-            self._log(f"{e.name} 車廂內人工按 {floor + 1}F")
+            self._log(f"{e.name} car button {floor + 1}F pressed")
 
-    # ------------------------------------------------------------------ 模擬乘客
+    # ------------------------------------------------------------------ simulated passengers
     def add_passenger(self, origin: int, direction: Direction, choice: Optional[float] = None) -> Passenger:
-        """乘客出現在 origin 樓並按下 direction 鍵（目的樓層進電梯後才決定）。"""
+        """A passenger appears on floor origin and presses direction (the destination is chosen inside the car)."""
         self._check_hall_button(origin, direction)
         p = Passenger(origin, direction, self.time, random.random() if choice is None else choice)
         self.total_spawned += 1
-        # 剛好有同向電梯在此樓層開門 → 直接上車
+        # an elevator going this way has its doors open here -> board at once
         for e in self.elevators:
             if (e.state is ElevatorState.DOORS_OPEN and e.floor == origin
                     and e.direction in (p.direction, Direction.IDLE)):
@@ -143,19 +143,19 @@ class Building:
     def _board(self, e: Elevator, p: Passenger) -> None:
         p.board_time = self.time
         p.elevator_id = e.id
-        # 進入車廂後才隨機按樓層
+        # the floor is pressed at random only inside the car
         pattern = self.traffic.pattern if self.traffic is not None else None
         p.destination = pick_destination(pattern, p.origin, p.direction, p.choice, self.num_floors)
         e.passengers.append(p)
         if p.destination not in e.car_calls:
-            self._log(f"{e.name} 在 {p.origin + 1}F 有人按了 {p.destination + 1}F")
+            self._log(f"{e.name} at {p.origin + 1}F: a passenger pressed {p.destination + 1}F")
         e.press_button(p.destination)
         self.wait_times.append(p.board_time - p.spawn_time)
 
     def _on_doors_open(self, e: Elevator, serve: Direction) -> int:
         f = e.floor
         moved = 0
-        # 下車
+        # alight
         staying = []
         for p in e.passengers:
             if p.destination == f:
@@ -166,7 +166,7 @@ class Building:
                 staying.append(p)
         e.passengers = staying
 
-        # 電梯沒有方向時，看這層哪個按鈕亮著（系統只知道按鈕，不知道人數）
+        # no direction yet: look at which button is lit on this floor (the system knows buttons, not people)
         if serve is Direction.IDLE:
             for d in (Direction.UP, Direction.DOWN):
                 if HallCall(f, d) in self.hall_calls:
@@ -177,20 +177,20 @@ class Building:
             e.direction = serve
             e.cancel_hall_call(HallCall(f, serve))
 
-        # 上車
+        # board
         call = HallCall(f, serve)
         for p in self.waiting.pop(call, ()):
             self._board(e, p)
             moved += 1
-        # 呼叫已被服務，熄燈（若原本指派給別台電梯，也一併取消）
+        # the call is served: turn the light off (and cancel it on another elevator it was assigned to)
         owner = self.hall_calls.pop(call, None)
         if owner is not None and owner is not e:
             owner.cancel_hall_call(call)
         return moved
 
-    # ------------------------------------------------------------------ 主迴圈
+    # ------------------------------------------------------------------ main loop
     def step(self, dt: float) -> None:
-        max_dt = 0.5 / self.config.elevator.speed   # 每個子步最多移動半層，避免跳過樓層
+        max_dt = 0.5 / self.config.elevator.speed   # at most half a floor per sub-step, so no floor is skipped
         n = max(1, math.ceil(dt / max_dt))
         sub = dt / n
         for _ in range(n):
@@ -201,7 +201,7 @@ class Building:
                 e.step(sub, self._on_doors_open)
             self.scheduler.on_tick(self, sub)
 
-    # ------------------------------------------------------------------ 統計
+    # ------------------------------------------------------------------ statistics
     def stats(self) -> Dict[str, float]:
         rides = [p.ride_time for p in self.completed]
         journeys = [p.journey_time for p in self.completed]

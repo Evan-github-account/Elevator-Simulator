@@ -9,8 +9,8 @@ from .base import Scheduler
 
 class RoundRobinScheduler(Scheduler):
     key = "round_robin"
-    label = "輪流指派 (Round Robin)"
-    description = "依序輪流把呼叫分給每台電梯，作為比較基準線。"
+    label = "Round robin"
+    description = "Hands calls to each elevator in turn; a baseline for comparison."
 
     def reset(self, building) -> None:
         self._next = 0
